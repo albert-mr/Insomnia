@@ -849,7 +849,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             // Nothing to act on until the manager answers.
             break
         case .running:
-            customExtend()
+            // Fork: on/off switch (Config.clickEnds).
+            if manager.config.oneClickStart && manager.config.clickEnds {
+                endNow()
+            } else {
+                customExtend()
+            }
         }
     }
 

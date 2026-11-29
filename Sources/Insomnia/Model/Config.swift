@@ -38,6 +38,11 @@ struct Config: Codable, Equatable, Sendable {
     /// ignores this. Off by default, and for a config.json without the key.
     var oneClickStart: Bool = false
 
+    /// Fork (albert-mr): with `oneClickStart`, a Pills click on the eye
+    /// during a session ends it, so the eye is an on/off switch.
+    /// config.json only, no Settings row. Off by default.
+    var clickEnds: Bool = false
+
     // Session
     /// Preset durations in seconds, the choices for the default session
     /// length in Settings.
@@ -222,6 +227,7 @@ struct Config: Codable, Equatable, Sendable {
             menuBarMode = try legacy.decodeIfPresent(Bool.self, forKey: .compactMode) == true ? .compact : .pills
         }
         oneClickStart = try c.decodeIfPresent(Bool.self, forKey: .oneClickStart) ?? d.oneClickStart
+        clickEnds = try c.decodeIfPresent(Bool.self, forKey: .clickEnds) ?? d.clickEnds
         presets = try c.decodeIfPresent([TimeInterval].self, forKey: .presets) ?? d.presets
         defaultPreset = try c.decodeIfPresent(TimeInterval.self, forKey: .defaultPreset) ?? d.defaultPreset
         // A value this build does not know falls back to hours; it must not

@@ -302,6 +302,20 @@ final class OneClickStartTests: XCTestCase {
         }
     }
 
+    /// Fork: with `clickEnds`, the Pills eye is an on/off switch.
+    @MainActor
+    func testClickEndsTurnsTheEyeIntoAnOnOffSwitch() async {
+        let rig = Rig(.pills)
+        rig.manager.config.clickEnds = true
+        rig.click()
+        let on = await waitUntil { rig.manager.isActive && rig.model.phase == .running }
+        XCTAssertTrue(on)
+        rig.click()
+        let off = await waitUntil { !rig.manager.isActive && rig.model.phase == .idle }
+        XCTAssertTrue(off)
+        rig.tearDown()
+    }
+
     /// Clicks while the first start waits on the recovery agent start
     /// nothing more: the manager is asked once.
     @MainActor
