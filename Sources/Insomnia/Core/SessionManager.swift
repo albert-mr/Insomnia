@@ -1476,7 +1476,11 @@ final class SessionManager {
         }
 
         do {
-            try await sleepGuard.setSleepDisabled(true)
+            // Fork: an off click during the read-back ends at once.
+            try await sleepGuard.setSleepDisabled(true, abandoned: { [weak self] in
+                guard let self else { return true }
+                return await self.endTicket != ticket
+            })
         } catch let still as CommandStillRunningError {
             // Whether the setting was applied is unknown and no second pmset
             // may run beside this one. session.json and the journal stay as

@@ -9,6 +9,15 @@ protocol SleepGuarding: Sendable {
     /// Battery Low Power Mode as pmset reports it now. Throws when it cannot
     /// be read; callers must then not take ownership of the mode.
     func isLowPowerModeOn() async throws -> Bool
+    /// Fork: like `setSleepDisabled(true)`, but `abandoned` returning true
+    /// (an end was asked for) skips what is left of the read-back wait.
+    func setSleepDisabled(_ disabled: Bool, abandoned: @escaping @Sendable () async -> Bool) async throws
+}
+
+extension SleepGuarding {
+    func setSleepDisabled(_ disabled: Bool, abandoned: @escaping @Sendable () async -> Bool) async throws {
+        try await setSleepDisabled(disabled)
+    }
 }
 
 struct SleepGuardError: Error, LocalizedError, Sendable {
@@ -90,9 +99,25 @@ struct PmsetSleepGuard: SleepGuarding {
     /// `SleepGuardError`; callers handle both like a failed pmset. Restoring
     /// sleep is not read back.
     func setSleepDisabled(_ disabled: Bool) async throws {
+        try await setSleepDisabled(disabled, abandoned: { false })
+    }
+
+    func setSleepDisabled(_ disabled: Bool, abandoned: @escaping @Sendable () async -> Bool) async throws {
         try await sudoPmset(["-a", "disablesleep", disabled ? "1" : "0"])
         guard disabled else { return }
-        try await settleWait(settleDelay)
+        // Fork: race the settle wait against an end request. An abandoned
+        // start returns without the read-back; the end restores sleep.
+        let settleWait = settleWait, settleDelay = settleDelay
+        let wasAbandoned = try await withThrowingTaskGroup(of: Bool.self) { group in
+            group.addTask { try await settleWait(settleDelay); return false }
+            group.addTask {
+                while !(await abandoned()) { try await Task.sleep(for: .milliseconds(100)) }
+                return true
+            }
+            defer { group.cancelAll() }
+            return try await group.next() ?? false
+        }
+        if wasAbandoned { return }
         switch Self.readSleepDisabled(try await pmsetG()) {
         case true?:
             return
