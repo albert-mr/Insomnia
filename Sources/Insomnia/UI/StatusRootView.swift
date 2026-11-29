@@ -125,11 +125,11 @@ struct StatusRootView: View {
                 )
             }
         }
-        .padding(.leading, 6)
+        .padding(.leading, nativeEye ? 2 : 6)
         // Never animated: `slotsPresent` can land in the same transaction as
         // a `withAnimation` (a refused start reopens the pills in one turn),
         // and an interpolated inset would report a width per frame.
-        .animation(nil) { $0.padding(.trailing, !compact && !minimal && model.slotsPresent ? 8 : 6) }
+        .animation(nil) { $0.padding(.trailing, !compact && !minimal && model.slotsPresent ? 8 : (nativeEye ? 2 : 6)) }
         .frame(height: NSStatusBar.system.thickness)
         .fixedSize()
         .contentShape(Rectangle())
@@ -239,8 +239,19 @@ struct StatusRootView: View {
     /// Without the countdown beside it, the eye carries the time left for
     /// VoiceOver, from the minute-granularity text so the bar is not
     /// redrawn every second for it.
+    /// Fork: on/off mode draws the eye natively and as wide as a system icon.
+    private var nativeEye: Bool { manager.config.oneClickStart && manager.config.clickEnds }
+
+    @ViewBuilder private var eyeMark: some View {
+        if nativeEye {
+            NativeEyeView(isRunning: eyeOpen, reduceMotion: reduceMotion)
+        } else {
+            EyeMarkView(isRunning: eyeOpen, reduceMotion: reduceMotion)
+        }
+    }
+
     private var icon: some View {
-        EyeMarkView(isRunning: eyeOpen, reduceMotion: reduceMotion)
+        eyeMark
             .frame(width: 20, height: 20)
             .contentShape(Rectangle())
             .phaseAnimator([CGFloat(1), reduceMotion ? 1 : 0.86, 1], trigger: model.iconBounce) { content, scale in

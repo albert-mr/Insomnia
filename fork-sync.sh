@@ -21,10 +21,10 @@ if ! git rebase -q upstream/main; then
   notify "Upstream conflicts with the on/off patch, needs a manual fix"
   exit 1
 fi
-# ponytail: full suite, ~minutes; narrow with --filter if it gets slow
-if ! swift test >/dev/null 2>&1; then
+# Build only: the test suite opens real menus and popovers on screen.
+if ! swift build -c release >/dev/null 2>&1; then
   git reset -q --hard "$old"   # retry (and notify again) tomorrow
-  notify "Upstream update fails tests with the patch, not applied"
+  notify "Upstream update does not build with the patch, not applied"
   exit 1
 fi
 git push -q -f origin always-on && git push -q origin upstream/main:main
