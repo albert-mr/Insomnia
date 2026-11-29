@@ -316,6 +316,28 @@ final class OneClickStartTests: XCTestCase {
         rig.tearDown()
     }
 
+    /// Fork: with `clickEnds`, a click while the start is still settling
+    /// turns it off instead of being ignored.
+    @MainActor
+    func testClickEndsDuringAPendingStartTurnsItOff() async {
+        let rig = Rig(.pills)
+        rig.manager.config.clickEnds = true
+        let gate = AsyncGate()
+        rig.h.backstop.armGate = gate
+        rig.click()
+        await gate.waitUntilStarted()
+        XCTAssertEqual(rig.model.phase, .starting)
+        rig.click()
+        await gate.open()
+        let off = await waitUntil { !rig.manager.isActive && rig.model.phase == .idle }
+        XCTAssertTrue(off)
+        await settleQueuedRequests()
+        XCTAssertFalse(rig.manager.isActive)
+        XCTAssertEqual(rig.model.phase, .idle)
+        XCTAssertNil(rig.model.startError)
+        rig.tearDown()
+    }
+
     /// Clicks while the first start waits on the recovery agent start
     /// nothing more: the manager is asked once.
     @MainActor

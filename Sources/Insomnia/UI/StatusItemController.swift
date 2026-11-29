@@ -846,12 +846,16 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
                 collapse()
             }
         case .starting:
-            // Nothing to act on until the manager answers.
-            break
+            // Nothing to act on until the manager answers, except in the
+            // fork's on/off mode: the start's 5 s read-back must not eat
+            // the click that turns it off.
+            if manager.config.oneClickStart && manager.config.clickEnds {
+                endPresentedSession()
+            }
         case .running:
             // Fork: on/off switch (Config.clickEnds).
             if manager.config.oneClickStart && manager.config.clickEnds {
-                endNow()
+                endPresentedSession()
             } else {
                 customExtend()
             }
