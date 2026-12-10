@@ -20,6 +20,22 @@ struct InsomniaApp: App {
     }
 }
 
+/// Fork: a session that a shutdown, restart or logout ended starts again
+/// (default length) at the next launch. A quit by hand stays off. A crash
+/// or power cut needs none of this: reconcile resumes session.json.
+enum PowerOffResume {
+    static let key = "forkResumeAfterPowerOff"
+
+    static func note(active: Bool, systemQuit: Bool, defaults: UserDefaults = .standard) {
+        defaults.set(active && systemQuit, forKey: key)
+    }
+
+    static func take(defaults: UserDefaults = .standard) -> Bool {
+        defer { defaults.removeObject(forKey: key) }
+        return defaults.bool(forKey: key)
+    }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let manager: SessionManager
@@ -106,6 +122,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         Task {
             await manager.reconcile()
+            if PowerOffResume.take(), !manager.isActive {
+                await manager.start(duration: manager.config.defaultPreset)
+            }
             // `Insomnia --session` from a script or an agent, once reconcile
             // has adopted or cleared what it found, so no request is
             // answered against a session that is about to resume.
@@ -130,6 +149,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !terminating else { return .terminateCancel }
         terminating = true
+        // macOS names its reason on the quit event of a shutdown, restart or logout.
+        let systemQuit = NSAppleEventManager.shared().currentAppleEvent?
+            .attributeDescriptor(forKeyword: kAEQuitReason) != nil
+        PowerOffResume.note(active: manager.isActive, systemQuit: systemQuit)
         Task {
             let outcome = await manager.end(reason: .quit)
             if manager.letsQuitGo(after: outcome) {
